@@ -1,0 +1,1354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>落名</title>
+<style>
+  :root{
+    --bg:#0a0e17; --panel:#111826; --panel2:#0d1320;
+    --ink:#e8e0cc; --ink-dim:#9a927e;
+    --gold:#c8a45c; --gold-dim:#4a3d22;
+    --red:#c8553d; --green:#6f9d6a; --blue:#4b7fa8;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;min-height:100%;}
+  body{
+    background:radial-gradient(1200px 800px at 50% -10%, #16223a 0%, #0a0e17 55%, #05070c 100%);
+    background-attachment:fixed;
+    color:var(--ink);
+    font-family:-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
+    font-size:15px; line-height:1.5;
+    user-select:none;
+  }
+  #stage{max-width:980px;margin:0 auto;padding:16px 14px 26px;min-height:100vh;display:flex;flex-direction:column;gap:12px;}
+  #fx{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden;}
+  .float{position:absolute;font-weight:700;font-size:20px;text-shadow:0 2px 6px #000;animation:fl 0.85s ease-out forwards;}
+  .float.dmg{color:#ff7a5c;} .float.heal{color:#8fd08a;} .float.ap{color:#e8c56a;} .float.blk{color:#84b8dd;}
+  @keyframes fl{0%{opacity:1;transform:translateY(0) scale(1);}100%{opacity:0;transform:translateY(-44px) scale(1.15);}}
+  .shake{animation:shk 0.12s linear;}
+  @keyframes shk{0%{transform:translate(0,0)}25%{transform:translate(-5px,2px)}50%{transform:translate(5px,-2px)}75%{transform:translate(-3px,2px)}100%{transform:translate(0,0)}}
+
+  /* HUD */
+  .hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;border-bottom:1px solid var(--gold-dim);padding-bottom:8px;font-size:13px;}
+  .hud-l{color:var(--gold);letter-spacing:2px;white-space:nowrap;}
+  .stat .hv{color:#cfc6ae;}
+  .stat{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .stat .hk{color:var(--ink-dim);}
+  .bar{width:110px;height:9px;border:1px solid var(--gold-dim);border-radius:2px;background:#0a0f19;overflow:hidden;}
+  .bar i{display:block;height:100%;}
+  .bar.hp i{background:linear-gradient(90deg,#8a3b2c,#c8553d);}
+  .bar.ap i{background:linear-gradient(90deg,#6a5220,#c8a45c);}
+  .hud-r{margin-left:auto;color:var(--ink-dim);}
+
+  /* 布局 */
+  .grow{flex:1;}
+  .center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px;}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .row.act{justify-content:center;}
+  .pile{color:var(--ink-dim);font-size:13px;margin-left:auto;}
+  .btn{background:#141b2a;border:1px solid var(--gold-dim);color:var(--ink);padding:9px 18px;border-radius:4px;font-size:15px;letter-spacing:1px;cursor:pointer;font-family:inherit;}
+  .btn:hover{border-color:var(--gold);background:#1b2436;}
+  .btn:active{transform:translateY(1px);}
+  .btn.ghost{background:transparent;color:var(--ink-dim);border-color:#2a2f3d;font-size:13px;padding:6px 12px;}
+  .btn.ghost:hover{color:var(--ink);border-color:var(--gold-dim);}
+  .btn.big{font-size:18px;padding:13px 40px;letter-spacing:4px;}
+  .btn.tiny{font-size:12px;padding:4px 10px;}
+
+  /* 标题 */
+  .title-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;flex:1;gap:14px;text-align:center;padding:20px 0;}
+  .leaf{font-size:30px;color:var(--gold);opacity:.85;animation:bob 4s ease-in-out infinite;}
+  @keyframes bob{0%,100%{transform:translateY(0) rotate(-8deg)}50%{transform:translateY(6px) rotate(6deg)}}
+  .logo{font-size:44px;letter-spacing:16px;margin:0;padding-left:16px;font-weight:500;color:#f2e8cc;}
+  .tag{color:var(--ink-dim);max-width:520px;margin:0;}
+  .rule{text-align:left;max-width:560px;border:1px solid #242c3c;background:#0d1320cc;padding:12px 16px;border-radius:6px;font-size:13.5px;color:#c5bda9;}
+  .rule p{margin:5px 0;}
+  .rule b{color:var(--gold);font-weight:500;}
+  .rings{font-size:15px;letter-spacing:2px;color:var(--ink-dim);}
+  .rings b{color:var(--gold);font-size:24px;vertical-align:-2px;}
+  .unlocks{display:flex;flex-direction:column;gap:4px;max-width:560px;width:100%;}
+  .unlock{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#4e5464;border:1px solid transparent;padding:3px 8px;border-radius:4px;text-align:left;}
+  .unlock.on{color:#cfc4a8;border-color:#2a2f3d;background:#0f1624;}
+  .unlock .ur{min-width:58px;color:#6b5a35;}
+  .unlock.on .ur{color:var(--gold);}
+  .unlock .un{min-width:150px;}
+  .unlock .ud{color:#6c7383;font-size:12px;}
+
+  /* 楼层 */
+  .floorline{display:flex;justify-content:center;}
+  .strip{display:flex;gap:0;align-items:center;}
+  .fs{width:34px;height:34px;border:1px solid var(--gold-dim);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:#6f6a5a;margin:0 7px;background:#0a0f19;}
+  .fs.past{color:#3f3a2e;border-color:#2a2416;}
+  .fs.cur{color:#1a1206;background:var(--gold);border-color:var(--gold);box-shadow:0 0 14px #c8a45c55;}
+  .pt{font-size:22px;letter-spacing:4px;margin:0;font-weight:400;}
+  .psub{color:var(--ink-dim);margin:0;font-size:13px;}
+
+  .nodes{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;}
+  .node{width:190px;min-height:132px;border:1px solid var(--gold-dim);background:linear-gradient(#131b2b,#0d1320);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:transform .12s,border-color .12s,box-shadow .12s;text-align:left;}
+  .node:hover{transform:translateY(-5px);border-color:var(--gold);box-shadow:0 10px 26px #0008;}
+  .nd-type{color:var(--gold);letter-spacing:3px;font-size:16px;}
+  .nd-desc{color:var(--ink-dim);font-size:13px;}
+  .nd-preview{color:#8b8472;font-size:12.5px;margin-top:auto;}
+  .nd-go{color:#6b6250;font-size:12px;}
+
+  /* 概念条 */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;}
+  .chip{font-size:12px;color:#5a606e;border:1px solid #242b38;border-radius:10px;padding:2px 8px;}
+  .chip.has{color:#b7ab8e;border-color:#3a3a2c;}
+  .chip.on{color:#1a1206;background:var(--gold);border-color:var(--gold);}
+
+  /* 卡牌 */
+  .hand{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:16px 4px 8px;min-height:186px;}
+  .card{position:relative;width:130px;min-height:160px;border:1px solid var(--gold-dim);border-radius:8px;padding:16px 9px 8px;background:linear-gradient(#1a2233,#111826);cursor:pointer;display:flex;flex-direction:column;gap:5px;transition:transform .12s,border-color .12s,box-shadow .12s;}
+  .card:hover{transform:translateY(-12px);border-color:var(--gold);box-shadow:0 10px 24px #000a;}
+  .card.dis{opacity:.36;}
+  .card.dis:hover{transform:none;box-shadow:none;}
+  .card.lethal{border-color:#8a3a2a;box-shadow:inset 0 0 22px #c8553d22;}
+  .cost{position:absolute;top:-9px;left:-9px;width:27px;height:27px;border-radius:50%;background:#0b1220;border:1px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:14px;color:#f0d89a;}
+  .cname{font-size:15px;letter-spacing:1px;color:#f0e6cd;margin-left:8px;}
+  .ctext{font-size:12.5px;color:#b3aa93;line-height:1.45;flex:1;}
+  .ccon{font-size:11px;color:#6b6350;text-align:right;}
+  .badge{position:absolute;top:-8px;right:-6px;font-size:10px;background:#5a2a1f;color:#ffb9a3;border:1px solid #8a3a2a;border-radius:3px;padding:1px 4px;}
+
+  /* 敌人 */
+  .enemies{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;padding:6px 0;}
+  .enemy{width:164px;border:1px solid #2a2f3d;border-radius:8px;background:#0d1320;padding:10px;text-align:center;cursor:pointer;transition:border-color .12s,box-shadow .12s;position:relative;}
+  .enemy:hover{border-color:#5d5133;}
+  .enemy.focus{border-color:var(--gold);box-shadow:0 0 0 1px #c8a45c55, 0 0 20px #c8a45c33;}
+  .enemy.dead{opacity:.25;filter:grayscale(1);cursor:default;}
+  .enemy.dead .intent{visibility:hidden;}
+  .ename{font-size:14px;letter-spacing:1px;color:#e2d8bd;margin-bottom:6px;}
+  .ebar{height:8px;border:1px solid #2a2f3d;background:#080c14;border-radius:2px;overflow:hidden;}
+  .ebar i{display:block;height:100%;background:linear-gradient(90deg,#7a2f22,#c8553d);transition:width .2s;}
+  .ehpnum{font-size:11px;color:#8a8270;margin-top:3px;}
+  .estatus{display:flex;gap:4px;justify-content:center;min-height:18px;margin-top:4px;flex-wrap:wrap;}
+  .st{font-size:10.5px;padding:1px 5px;border-radius:3px;}
+  .st.blk{background:#1e3448;color:#84b8dd;}
+  .st.brn{background:#4a2a18;color:#f0a070;}
+  .st.stu{background:#332040;color:#c9a0e8;}
+  .intent{margin-top:6px;font-size:12.5px;color:#d0866c;min-height:18px;}
+  .intent.law{color:#c9a0e8;}
+
+  .banner{border:1px solid #5b3a6b;background:#1a1226;color:#d7b6ec;font-size:13px;padding:6px 12px;border-radius:4px;text-align:center;letter-spacing:1px;}
+  .log{min-height:52px;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;font-size:12.5px;color:#7f7890;padding:0 6px;}
+  .log div{opacity:.9;}
+
+  .playerline{display:flex;align-items:center;gap:10px;justify-content:center;font-size:13px;color:var(--ink-dim);}
+  .playerline b{color:var(--ink);font-weight:500;}
+  .armor{font-size:12px;border:1px solid #3a3320;border-radius:12px;padding:3px 10px;cursor:pointer;color:#9d9480;}
+  .armor.on{color:#1a1206;background:var(--gold);border-color:var(--gold);}
+
+  /* 事件 / 奖励 */
+  .evtitle{font-size:20px;letter-spacing:4px;color:#f0e6cd;margin:0;}
+  .evtext{max-width:520px;color:#b3aa93;white-space:pre-line;text-align:center;}
+  .opts{display:flex;flex-direction:column;gap:8px;width:100%;max-width:520px;}
+  .opt{border:1px solid var(--gold-dim);background:#0f1624;padding:10px 14px;border-radius:6px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px;}
+  .opt:hover{border-color:var(--gold);background:#141d2e;}
+  .opt .ol{color:#ecdfc0;font-size:14.5px;}
+  .opt .oh{color:#7d765f;font-size:12px;}
+
+  .grid{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+  .overlay{position:fixed;inset:0;background:#000000cc;z-index:70;display:flex;align-items:flex-start;justify-content:center;padding:30px 14px;overflow:auto;}
+  .panel{background:#0d1320;border:1px solid var(--gold-dim);border-radius:8px;padding:16px;max-width:900px;width:100%;}
+  .panel h3{margin:0 0 12px;font-weight:400;letter-spacing:3px;color:var(--gold);}
+  .big-num{font-size:34px;color:var(--gold);letter-spacing:4px;}
+
+  body.skin{background:radial-gradient(1200px 800px at 50% -10%, #1c2f2a 0%, #0a1210 55%, #040706 100%);}
+  body.skin .logo{color:#d6e6c8;}
+  body.skin .leaf{color:#8fb884;}
+  body.skin .btn{border-color:#3d4a33;}
+  body.skin .btn:hover{border-color:#8fb884;}
+  body.skin .fs.cur{background:#8fb884;border-color:#8fb884;box-shadow:0 0 14px #8fb88455;color:#0c140a;}
+
+
+  .boot{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;gap:14px;padding:44px 6px 24px;}
+  .boot .logo{font-size:40px;letter-spacing:16px;padding-left:16px;}
+  .boot-note{margin-top:16px;color:#d8b874;font-size:13.5px;line-height:1.75;border:1px dashed var(--gold-dim);padding:12px 16px;border-radius:6px;max-width:520px;}
+  .boot-note b{color:#f0d89a;font-weight:500;}
+
+  .over-win{color:var(--gold);}
+  .over-dead{color:#b0a894;}
+  .small{font-size:12.5px;color:#7d765f;}
+</style>
+</head>
+<body>
+<div id="fx"></div>
+<div id="stage">
+  <div class="boot">
+    <div class="leaf">◈</div>
+    <h1 class="logo">落 名</h1>
+    <p class="tag">原初之树上掉下一片叶。你在这片叶上，还没被记住。</p>
+    <div class="rule">
+      <p><b>每回合</b>　名重 +2，抽 5 张牌。打牌花名重。</p>
+      <p><b>名重归零，人就褪了。</b>　受伤时可以把名重当护甲（1 名重抵 2 伤害）——开着它，牌子就出小。</p>
+      <p><b>同一个概念打满 3 次</b>　解锁它的「名」。本局最多 2 个（年轮 15 后 3 个）。</p>
+      <p><b>死了也没白死</b>　年轮 = 走到的层数，永久累积。</p>
+    </div>
+    <div class="boot-note">
+      <b>这个页面要跑脚本才能玩。</b><br>
+      iOS 的快速预览（文件预览）对本地网页一律不执行脚本，所以这里只能看到这页说明。<br>
+      换到能跑脚本的地方打开：<b>工作台 → 浏览器</b>（本地服务器），或放到任意网页服务器 / 用能跑 JS 的查看器打开。
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+'use strict';
+
+/* ========================================================
+   1. 工具 / 随机
+   ======================================================== */
+function mulberry32(a){
+  return function(){
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    var t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+var rnd = mulberry32(0x1a2b3c4d);
+function setSeed(s){ rnd = mulberry32(s >>> 0); return rnd(); }
+function rint(n){ return Math.floor(rnd() * n); }
+function pickOne(a){ return a[rint(a.length)]; }
+function shuffle(a){ for (var i=a.length-1;i>0;i--){ var j=rint(i+1), t=a[i]; a[i]=a[j]; a[j]=t; } return a; }
+
+/* ========================================================
+   2. 局外：年轮
+   ======================================================== */
+var META_KEY = 'luoming.meta.v1';
+var META = { rings: 0 };
+
+function loadMeta(){
+  try{
+    var raw = localStorage.getItem(META_KEY);
+    if(raw){
+      var o = JSON.parse(raw);
+      if(o && typeof o.rings === 'number' && isFinite(o.rings) && o.rings >= 0){
+        META = { rings: Math.floor(o.rings) };
+      }
+    }
+  }catch(e){}
+}
+function saveMeta(){
+  try{ localStorage.setItem(META_KEY, JSON.stringify(META)); }catch(e){}
+}
+
+var UNLOCKS = [
+  { r: 3,  name: '名·立',        desc: '初始牌组加一张「名·立」（0 费，抽 1）' },
+  { r: 6,  name: '另一种体色',    desc: '换一种颜色。没有别的用。' },
+  { r: 10, name: '名重上限 +2',   desc: '开局多 2 点名重' },
+  { r: 15, name: '第三个名额',    desc: '本局可解锁 3 个「名」' },
+  { r: 20, name: '名·回',        desc: '初始牌组加一张「名·回」（0 费，名重 +2）' }
+];
+
+/* ========================================================
+   3. 数据表
+   ======================================================== */
+var CONCEPTS = ['火','水','木','金','土','风','暗','声'];
+var CONCEPT_INFO = {
+  '火': { name: '灼', desc: '火牌伤害 +2，灼烧 +1' },
+  '水': { name: '润', desc: '水牌、木牌费用 −1' },
+  '木': { name: '萌', desc: '每回合多回 1 点名重' },
+  '金': { name: '刚', desc: '获得护盾 +2，金牌可击穿护盾' },
+  '土': { name: '稳', desc: '生命上限 +5' },
+  '风': { name: '疾', desc: '每回合多抽 1 张牌' },
+  '暗': { name: '隐', desc: '每场战斗第一张攻击牌 +5' },
+  '声': { name: '号', desc: '每回合开始，全体敌人受 2 点伤害' }
+};
+
+var CARDS = {
+  /* —— 初始 10 张 —— */
+  zhuang:   { name:'撞',    cost:1, con:null, type:'attack', effects:[{k:'dmg',v:4}],                      text:'造成 4 点伤害。' },
+  hu:       { name:'护',    cost:1, con:null, type:'skill',  effects:[{k:'block',v:4}],                    text:'获得 4 点护盾。' },
+  huoZhuo:  { name:'火·灼', cost:2, con:'火', type:'attack', effects:[{k:'dmg',v:7},{k:'burn',v:2}],      text:'造成 7 点伤害，附加灼烧 2。' },
+  shuiDu:   { name:'水·渡', cost:1, con:'水', type:'skill',  effects:[{k:'heal',v:3}],                     text:'回复 3 点生命。' },
+  muSheng:  { name:'木·生', cost:2, con:'木', type:'skill',  effects:[{k:'heal',v:5},{k:'gainAp',v:1}],    text:'回复 5 点生命，名重 +1。' },
+  fengLve:  { name:'风·掠', cost:1, con:'风', type:'attack', effects:[{k:'dmg',v:3},{k:'draw',v:1}],      text:'造成 3 点伤害，抽 1 张牌。' },
+  tuLei:    { name:'土·垒', cost:2, con:'土', type:'skill',  effects:[{k:'block',v:8}],                    text:'获得 8 点护盾。' },
+  jinFeng:  { name:'金·锋', cost:2, con:'金', type:'attack', effects:[{k:'dmg',v:6,pierce:true}],         text:'造成 6 点伤害，无视护盾。' },
+  anCang:   { name:'暗·藏', cost:1, con:'暗', type:'skill',  effects:[{k:'buff',v:3}],                     text:'本回合下一次攻击 +3。' },
+  shengMing:{ name:'声·鸣', cost:1, con:'声', type:'skill',  effects:[{k:'stun',v:1}],                     text:'使目标失名，下回合不能行动。' },
+
+  /* —— 可拿的新牌 10 张 —— */
+  huoLiao:  { name:'火·燎', cost:2, con:'火', type:'attack', effects:[{k:'aoe',v:5},{k:'burn',v:2,all:true}], text:'对所有敌人造成 5 点伤害，附加灼烧 2。' },
+  huoXin:   { name:'火·薪', cost:1, con:'火', type:'attack', effects:[{k:'dmg',v:3},{k:'draw',v:1}],      text:'造成 3 点伤害，抽 1 张牌。' },
+  huoFen:   { name:'火·焚', cost:3, con:'火', type:'attack', effects:[{k:'dmg',v:12},{k:'burn',v:3}],     text:'造成 12 点伤害，附加灼烧 3。' },
+  shuiJing: { name:'水·镜', cost:1, con:'水', type:'skill',  effects:[{k:'block',v:5},{k:'heal',v:2}],    text:'获得 5 点护盾，回复 2 点生命。' },
+  shuiNi:   { name:'水·溺', cost:2, con:'水', type:'skill',  effects:[{k:'dmg',v:4},{k:'stun',v:2}],      text:'造成 4 点伤害；使目标失名 2 回合。' },
+  muTeng:   { name:'木·藤', cost:1, con:'木', type:'attack', effects:[{k:'dmg',v:4},{k:'heal',v:2}],      text:'造成 4 点伤害，回复 2 点生命。' },
+  muZhong:  { name:'木·种', cost:0, con:'木', type:'skill',  effects:[{k:'gainAp',v:1}],                  text:'名重 +1。' },
+  jinDuan:  { name:'金·断', cost:2, con:'金', type:'attack', effects:[{k:'dmg',v:9,pierce:true}],         text:'造成 9 点伤害，无视护盾。' },
+  jinCheng: { name:'金·秤', cost:1, con:'金', type:'attack', effects:[{k:'dmg',v:5},{k:'dmgShield',v:4}],text:'造成 5 点伤害；若你有护盾，再造成 4 点。' },
+  jinDing:  { name:'金·钉', cost:1, con:'金', type:'attack', effects:[{k:'dmg',v:3},{k:'block',v:4}],     text:'造成 3 点伤害，获得 4 点护盾。' },
+
+  /* —— 特殊 —— */
+  mingLi:  { name:'名·立', cost:0, con:null, type:'skill',  effects:[{k:'draw',v:1}],                      text:'抽 1 张牌。' },
+  mingHui: { name:'名·回', cost:0, con:null, type:'skill',  effects:[{k:'gainAp',v:2}],                    text:'名重 +2。' },
+  mingBei: { name:'碑',    cost:2, con:null, type:'attack', effects:[{k:'aoe',v:6},{k:'block',v:6}],       text:'对所有敌人造成 6 点伤害，获得 6 点护盾。' }
+};
+
+var STARTER  = ['zhuang','hu','huoZhuo','shuiDu','muSheng','fengLve','tuLei','jinFeng','anCang','shengMing'];
+var NEW_CARDS = ['huoLiao','huoXin','huoFen','shuiJing','shuiNi','muTeng','muZhong','jinDuan','jinCheng','jinDing'];
+
+var ENEMY_TYPES = {
+  tuiming:    { name:'褪名者',       hp:15, ai:'tuiming' },
+  kongming:   { name:'空名者',       hp:19, ai:'kongming' },
+  huixiang:   { name:'回响',         hp:13, ai:'huixiang' },
+  mingshui:   { name:'名税吏',       hp:20, ai:'mingshui' },
+  shimin:     { name:'石民',         hp:17, ai:'shimin', block:5, split:true },
+  xiaoshimin: { name:'小石民',       hp:5,  ai:'shimin', atk:2 },
+  boss:       { name:'城守·书记官',  hp:46, ai:'boss' }
+};
+
+var RELICS = {
+  duanbi:    { name:'断笔',          desc:'每回合第一张牌 0 费。' },
+  jiumingce: { name:'旧名册',        desc:'战斗胜利后，战利品多给 1 张牌。' },
+  haibei:    { name:'海贝',          desc:'名重上限 +3。' },
+  shupi:     { name:'树皮护符',      desc:'每场战斗开始获得 5 点护盾。' },
+  tongqian:  { name:'一枚无名铜钱',  desc:'受到的伤害 −1。' },
+  kedao:     { name:'刻刀',          desc:'每场战斗第一次击杀时，抽 2 张牌。' },
+  qingjian:  { name:'褪色的请柬',    desc:'事件里多一个选项。' },
+  kuye:      { name:'一片枯叶',      desc:'死亡时多留 1 层年轮。' }
+};
+var RELIC_LIST = ['duanbi','jiumingce','haibei','shupi','tongqian','kedao','qingjian','kuye'];
+
+/* ========================================================
+   4. 局内状态
+   ======================================================== */
+var G = { phase:'title', run:null, result:null, ui:{ deckOpen:false } };
+var LOG = [];
+var stage = document.getElementById('stage');
+
+function note(msg){ LOG.push(msg); if(LOG.length > 4) LOG.shift(); }
+function firstAlive(){ var b = G.run && G.run.battle; if(!b) return null; for(var i=0;i<b.enemies.length;i++){ if(!b.enemies[i].dead) return b.enemies[i]; } return null; }
+function heal(n){ var r = G.run; r.hp = Math.min(r.maxHp, r.hp + n); }
+function gainAp(n){ var r = G.run; r.ap = Math.min(r.maxAp, r.ap + n); }
+
+var fxQueue = [], pendingShake = false;
+function fx(text, cls, target){ fxQueue.push({ text:text, cls:cls, target:target }); }
+
+/* ========================================================
+   5. 出牌 / 战斗
+   ======================================================== */
+function effCost(card){
+  var run = G.run, b = run.battle, c = card.cost;
+  if(run.unlocked.indexOf('水') >= 0 && (card.con === '水' || card.con === '木')) c = Math.max(0, c - 1);
+  if(b && run.relics.indexOf('duanbi') >= 0 && !b.firstCardUsed) c = 0;
+  return c;
+}
+
+function canPlay(id){
+  var run = G.run, b = run.battle, card = CARDS[id];
+  if(!b || !card) return false;
+  if(b.banned && card.con === b.banned) return false;
+  return effCost(card) <= run.ap;
+}
+
+function makeEnemy(id, floor){
+  var t = ENEMY_TYPES[id];
+  var scale = (id === 'boss' || id === 'xiaoshimin') ? 1 : (1 + 0.12 * floor);
+  var hp = Math.max(1, Math.round(t.hp * scale));
+  return { id:id, name:t.name, hp:hp, maxHp:hp, block:t.block || 0, burn:0, stun:0,
+           ai:t.ai, atk:t.atk || 0, split:!!t.split, isChild:false, dead:false, intent:null, idx:0 };
+}
+
+function reindex(b){ for(var i=0;i<b.enemies.length;i++) b.enemies[i].idx = i; }
+
+function makeGroup(floor){
+  var pool = ['tuiming','kongming','huixiang'];
+  if(floor >= 2) pool.push('mingshui');
+  if(floor >= 3 && rnd() < 0.5) pool.push('shimin');
+  var out = [pickOne(pool)];
+  if(floor >= 2 && rnd() < 0.45){
+    var rest = pool.filter(function(x){ return out.indexOf(x) < 0 && x !== 'mingshui'; });
+    if(rest.length) out.push(pickOne(rest));
+  }
+  return out;
+}
+
+function lastCardProfile(id){
+  var c = CARDS[id], dmg = 0, block = 0;
+  if(!c) return { dmg:0, block:0 };
+  for(var i=0;i<c.effects.length;i++){
+    var ef = c.effects[i];
+    if(ef.k === 'dmg' || ef.k === 'aoe') dmg += ef.v;
+    if(ef.k === 'block') block += ef.v;
+  }
+  return { dmg:dmg, block:block };
+}
+
+function intentFor(e, b){
+  switch(e.ai){
+    case 'tuiming':
+      return e.hp <= Math.ceil(e.maxHp / 3)
+        ? { k:'flee', label:'要跑了' }
+        : { k:'atk', v:5, label:'攻击 5' };
+    case 'kongming':
+      return { k:'atkSteal', v:4, steal:1, label:'攻击 4 · 夺名 1' };
+    case 'huixiang': {
+      var prof = b.lastCard ? lastCardProfile(b.lastCard) : { dmg:0, block:0 };
+      if(prof.dmg > 0) return { k:'atk', v:prof.dmg, label:'回响：攻击 ' + prof.dmg };
+      if(prof.block > 0) return { k:'guard', v:prof.block, label:'回响：护盾 ' + prof.block };
+      return { k:'atk', v:3, label:'回响：攻击 3' };
+    }
+    case 'mingshui':
+      return { k:'stealOnly', v:1, label:'夺名 1' };
+    case 'shimin':
+      return { k:'atk', v: e.atk || 4, label:'攻击 ' + (e.atk || 4) };
+    case 'boss': {
+      var i = (b.turn - 1) % 3;
+      if(i === 0) return { k:'atk', v:7, label:'攻击 7' };
+      if(i === 1) return { k:'atkSteal', v:5, steal:2, label:'攻击 5 · 夺名 2' };
+      return { k:'law', label:'宣读法令' };
+    }
+  }
+  return { k:'atk', v:3, label:'攻击 3' };
+}
+
+function startBattle(groupIds){
+  var run = G.run;
+  LOG.length = 0;
+  var enemies = groupIds.map(function(id){ return makeEnemy(id, run.floor); });
+  run.battle = {
+    enemies: enemies, turn: 1, hand: [], draw: shuffle(run.deck.slice()), discard: [],
+    focus: 0, buffNext: 0, shieldGained: 0, firstCardUsed: false, firstAtkUsed: false,
+    banned: null, lastCard: null, cutUsed: false, isBoss: groupIds.indexOf('boss') >= 0
+  };
+  reindex(run.battle);
+  run.battle.enemies.forEach(function(e){ e.intent = intentFor(e, run.battle); });
+  G.phase = 'battle';
+  beginPlayerTurn();
+}
+
+function drawCards(n){
+  var b = G.run.battle;
+  for(var i=0;i<n;i++){
+    if(b.draw.length === 0){
+      if(b.discard.length === 0) return;
+      b.draw = shuffle(b.discard); b.discard = [];
+    }
+    if(b.hand.length >= 10) return;
+    b.hand.push(b.draw.pop());
+  }
+}
+
+function beginPlayerTurn(){
+  var run = G.run, b = run.battle;
+  run.block = 0;
+  if(b.turn === 1 && run.relics.indexOf('shupi') >= 0) run.block += 5;
+  var regen = 2 + (run.unlocked.indexOf('木') >= 0 ? 1 : 0);
+  run.ap = Math.min(run.maxAp, run.ap + regen);
+  b.buffNext = 0; b.shieldGained = 0; b.firstCardUsed = false; b.firstAtkUsed = false;
+  drawCards(5 + (run.unlocked.indexOf('风') >= 0 ? 1 : 0));
+  if(run.unlocked.indexOf('声') >= 0){
+    b.enemies.slice().forEach(function(e){ if(!e.dead) hitEnemy(e, 2, true); });
+    note('号：全体敌人受 2 点伤害。');
+  }
+  if(checkBattleEnd()) return;
+  render();
+}
+
+function hitEnemy(e, v, pierce){
+  if(!e || e.dead) return;
+  var dmg = v;
+  if(!pierce){
+    var ab = Math.min(e.block, dmg);
+    e.block -= ab; dmg -= ab;
+  }
+  if(dmg > 0){
+    e.hp -= dmg;
+    if(e.hp > 0) fx('-' + dmg, 'dmg', { e:'enemy', i:e.idx });
+  }
+  if(e.hp <= 0) killEnemy(e);
+}
+
+function killEnemy(e){
+  if(e.dead) return;
+  var run = G.run, b = run.battle;
+  e.dead = true; e.hp = 0;
+  note(e.name + ' 散了。');
+  fx('散', 'dmg', { e:'enemy', i:e.idx });
+  if(e.split && !e.isChild){
+    for(var i=0;i<2;i++){
+      var ch = makeEnemy('xiaoshimin', run.floor);
+      ch.isChild = true;
+      b.enemies.push(ch);
+    }
+    reindex(b);
+    b.enemies.forEach(function(x){ if(!x.dead && !x.intent) x.intent = intentFor(x, b); });
+    note('石民裂成两个小石民。');
+  }
+  if(run.relics.indexOf('kedao') >= 0 && !b.cutUsed){
+    b.cutUsed = true;
+    drawCards(2);
+    note('刻刀：抽 2 张。');
+  }
+}
+
+function hitPlayer(v){
+  var run = G.run;
+  if(v <= 0) return;
+  if(run.relics.indexOf('tongqian') >= 0) v = Math.max(0, v - 1);
+  var ab = Math.min(run.block, v);
+  run.block -= ab; v -= ab;
+  if(v > 0 && run.useApAsArmor && run.ap > 0){
+    var pay = Math.min(run.ap, Math.ceil(v / 2));
+    run.ap -= pay;
+    v -= pay * 2;
+    if(pay > 0) fx('-' + pay, 'ap', { e:'player' });
+  }
+  if(v > 0){
+    run.hp -= v;
+    fx('-' + v, 'dmg', { e:'player' });
+    pendingShake = true;
+    note('你受了 ' + v + ' 点伤。');
+  }
+}
+
+function stealAp(n){
+  var run = G.run;
+  var before = run.ap;
+  run.ap = Math.max(0, run.ap - n);
+  if(before > run.ap) fx('-' + (before - run.ap), 'ap', { e:'player' });
+  note('名重被抽走 ' + (before - run.ap) + '。');
+}
+
+function declareLaw(){
+  var run = G.run, b = run.battle;
+  var pool = [];
+  run.deck.forEach(function(id){
+    var c = CARDS[id];
+    if(c && c.con && pool.indexOf(c.con) < 0) pool.push(c.con);
+  });
+  if(!pool.length){ note('书记官翻了翻册子，没什么可禁的。'); return; }
+  var con = pickOne(pool);
+  b.banned = con;
+  note('法令：本回合禁用「' + con + '」。');
+}
+
+function enemyAct(e){
+  var run = G.run, b = run.battle;
+  if(e.stun > 0){
+    e.stun--;
+    note(e.name + ' 失名，跳过行动。');
+    return;
+  }
+  var it = e.intent || { k:'atk', v:3 };
+  switch(it.k){
+    case 'flee':
+      e.dead = true; e.fled = true;
+      note(e.name + ' 跑了。');
+      break;
+    case 'atk':
+      hitPlayer(it.v);
+      break;
+    case 'atkSteal':
+      hitPlayer(it.v);
+      if(G.phase === 'battle') stealAp(it.steal);
+      break;
+    case 'stealOnly':
+      stealAp(it.v);
+      break;
+    case 'guard':
+      e.block += it.v;
+      note(e.name + ' 学了你一手：护盾 +' + it.v + '。');
+      break;
+    case 'law':
+      declareLaw();
+      break;
+    default:
+      hitPlayer(3);
+  }
+  if(e.burn > 0){
+    hitEnemy(e, e.burn, true);
+    e.burn--;
+  }
+}
+
+function checkDeath(){
+  var run = G.run;
+  if(!run) return false;
+  if(run.hp <= 0){ endRun(false, '实'); return true; }
+  if(run.ap <= 0){ endRun(false, '名'); return true; }
+  return false;
+}
+
+function winBattle(){
+  var run = G.run, b = run.battle;
+  if(!b) return;
+  run.battlesWon++;
+  var wasBoss = b.isBoss;
+  run.battle = null;
+  if(wasBoss){ endRun(true, '成'); return; }
+  buildReward();
+  G.phase = 'reward';
+  render();
+}
+
+function checkBattleEnd(){
+  var run = G.run;
+  if(!run || !run.battle) return false;
+  var alive = run.battle.enemies.some(function(e){ return !e.dead; });
+  if(!alive){ winBattle(); return true; }
+  return false;
+}
+
+function play(i){
+  if(G.phase !== 'battle') return;
+  var b = G.run.battle;
+  var id = b.hand[i];
+  if(!id) return;
+  var c = CARDS[id];
+  if(b.banned && c.con === b.banned){ note('法令：本回合禁用「' + b.banned + '」。'); render(); return; }
+  if(!canPlay(id)){ note('名重不够。'); render(); return; }
+  playCard(i, b.focus);
+}
+
+function playCard(handIdx, tIdx){
+  var run = G.run, b = run.battle;
+  var id = b.hand[handIdx];
+  if(!id) return;
+  var card = CARDS[id];
+  if(!canPlay(id)) return;
+  var cost = effCost(card);
+  run.ap -= cost;
+  b.firstCardUsed = true;
+  b.hand.splice(handIdx, 1);
+  b.discard.push(id);
+  b.lastCard = id;
+  if(card.con){
+    run.concepts[card.con] = (run.concepts[card.con] || 0) + 1;
+    tryUnlock(card.con);
+  }
+  applyEffects(card, tIdx);
+  if(checkBattleEnd()) return;
+  if(checkDeath()) return;
+  render();
+}
+
+function dmgBase(card, ef){
+  var run = G.run, b = run.battle;
+  var v = ef.v;
+  if(card.con === '火' && run.unlocked.indexOf('火') >= 0) v += 2;
+  if(card.type === 'attack' && b.buffNext){ v += b.buffNext; }
+  if(card.type === 'attack' && run.unlocked.indexOf('暗') >= 0 && !b.firstAtkUsed){
+    v += 5; b.firstAtkUsed = true;
+  }
+  return v;
+}
+
+function applyEffects(card, tIdx){
+  var run = G.run, b = run.battle;
+  var target = b.enemies[tIdx];
+  if(!target || target.dead) target = firstAlive();
+  var isAtk = card.type === 'attack';
+  for(var i=0;i<card.effects.length;i++){
+    var ef = card.effects[i];
+    switch(ef.k){
+      case 'dmg': {
+        var v = dmgBase(card, ef);
+        if(b.buffNext) b.buffNext = 0;
+        var pierce = !!ef.pierce || (card.con === '金' && run.unlocked.indexOf('金') >= 0);
+        if(target) hitEnemy(target, v, pierce);
+        break;
+      }
+      case 'aoe': {
+        var av = dmgBase(card, ef);
+        b.enemies.slice().forEach(function(e){ if(!e.dead) hitEnemy(e, av, true); });
+        if(b.buffNext) b.buffNext = 0;
+        break;
+      }
+      case 'dmgShield': {
+        if(run.block > 0 && target) hitEnemy(target, ef.v, false);
+        break;
+      }
+      case 'block': {
+        var bv = ef.v + (run.unlocked.indexOf('金') >= 0 ? 2 : 0);
+        run.block += bv;
+        b.shieldGained += bv;
+        fx('+' + bv, 'blk', { e:'player' });
+        break;
+      }
+      case 'heal': {
+        heal(ef.v);
+        fx('+' + ef.v, 'heal', { e:'player' });
+        break;
+      }
+      case 'gainAp': {
+        gainAp(ef.v);
+        fx('+' + ef.v, 'ap', { e:'player' });
+        break;
+      }
+      case 'draw': drawCards(ef.v); break;
+      case 'burn': {
+        var bn = ef.v + (card.con === '火' && run.unlocked.indexOf('火') >= 0 ? 1 : 0);
+        if(ef.all){ b.enemies.slice().forEach(function(e){ if(!e.dead) e.burn += bn; }); }
+        else if(target) target.burn += bn;
+        break;
+      }
+      case 'stun': if(target) target.stun += ef.v; break;
+      case 'buff': b.buffNext += ef.v; break;
+    }
+  }
+}
+
+/* 概念：同概念打满 3 次解锁 */
+function tryUnlock(con){
+  var run = G.run;
+  if(run.unlocked.indexOf(con) >= 0) return;
+  if((run.concepts[con] || 0) < 3) return;
+  if(run.unlocked.length >= run.slots){
+    if(!run.slotsFullNoted){ run.slotsFullNoted = true; note('名额已满，剩下的概念只能看。'); }
+    return;
+  }
+  run.unlocked.push(con);
+  note('你得了「' + con + '」的名：' + CONCEPT_INFO[con].name + '。');
+  if(con === '土'){ run.maxHp += 5; run.hp += 5; }
+}
+
+function endTurn(){
+  if(G.phase !== 'battle') return;
+  var run = G.run, b = run.battle;
+  b.banned = null;
+  b.discard.push.apply(b.discard, b.hand);
+  b.hand = [];
+  var snap = b.enemies.slice();
+  for(var i=0;i<snap.length;i++){
+    var e = snap[i];
+    if(e.dead) continue;
+    enemyAct(e);
+    if(run.hp <= 0 || run.ap <= 0){ checkDeath(); return; }
+    if(checkBattleEnd()) return;
+  }
+  b.enemies.slice().forEach(function(e){
+    if(!e.dead && e.burn > 0){ hitEnemy(e, e.burn, true); e.burn--; }
+  });
+  if(checkBattleEnd()) return;
+  b.turn++;
+  b.enemies.forEach(function(e){ if(!e.dead) e.intent = intentFor(e, b); });
+  beginPlayerTurn();
+}
+
+function focusEnemy(i){
+  var b = G.run && G.run.battle;
+  if(!b) return;
+  var e = b.enemies[i];
+  if(!e || e.dead) return;
+  b.focus = i;
+  render();
+}
+
+function toggleArmor(){
+  if(G.run){ G.run.useApAsArmor = !G.run.useApAsArmor; render(); }
+}
+
+/* ========================================================
+   6. 流程：层 / 事件 / 奖励 / 结算
+   ======================================================== */
+var NODE_INFO = {
+  battle: { title:'遭遇', desc:'有东西挡在路上。' },
+  event:  { title:'事件', desc:'一件说不清的事。' },
+  rest:   { title:'修整', desc:'坐下歇一会儿。' }
+};
+var EVENT_KEYS = ['bei', 'haiyan', 'maiming'];
+
+function makeNodes(floor){
+  var run = G.run;
+  if(floor >= 5) return [{ type:'boss', title:'城守厅', desc:'书记官在等你。', group:['boss'] }];
+  var all = shuffle(['battle','event','rest']);
+  var n = (run && run.revealNext) ? 3 : 2;
+  if(run) run.revealNext = false;
+  var picks = all.slice(0, n);
+  if(picks.indexOf('battle') < 0) picks[picks.length - 1] = 'battle';
+  return picks.map(function(t){
+    return { type:t, title:NODE_INFO[t].title, desc:NODE_INFO[t].desc,
+             group: t === 'battle' ? makeGroup(floor) : null };
+  });
+}
+
+function startRun(){
+  var run = {
+    floor:1, hp:30, maxHp:30, ap:20, maxAp:20 + (META.rings >= 10 ? 2 : 0), block:0,
+    deck: STARTER.slice(), relics:[], unlocked:[], slots: META.rings >= 15 ? 3 : 2,
+    concepts:{}, nodes:null, eventsSeen:[], useApAsArmor:false, slotsFullNoted:false,
+    battlesWon:0, skipRelic:false, revealNext:false, relicFloor:0,
+    battle:null, reward:null, relicChoices:null, event:null
+  };
+  if(META.rings >= 3) run.deck.push('mingLi');
+  if(META.rings >= 20) run.deck.push('mingHui');
+  run.ap = run.maxAp;
+  G.run = run;
+  G.result = null;
+  G.ui.deckOpen = false;
+  G.phase = 'node';
+  run.nodes = makeNodes(1);
+  render();
+}
+
+function pickNode(i){
+  var run = G.run;
+  var n = run.nodes && run.nodes[i];
+  if(!n) return;
+  if(n.type === 'battle' || n.type === 'boss'){ run.nodes = null; startBattle(n.group || ['boss']); }
+  else if(n.type === 'event'){ run.nodes = null; startEvent(); }
+  else { run.nodes = null; G.phase = 'rest'; render(); }
+}
+
+function startEvent(){
+  var run = G.run;
+  var pool = EVENT_KEYS.filter(function(k){ return run.eventsSeen.indexOf(k) < 0; });
+  if(!pool.length) pool = EVENT_KEYS.slice();
+  var key = pickOne(pool);
+  run.eventsSeen.push(key);
+  run.event = key;
+  G.phase = 'event';
+  render();
+}
+
+function eventOptions(){
+  var run = G.run;
+  var ev = EVENTS[run.event];
+  var opts = ev.opts.slice();
+  if(run.relics.indexOf('qingjian') >= 0){
+    opts.push({ label:'递上请柬', hint:'+5 名重', act:function(){ gainAp(5); } });
+  }
+  return opts;
+}
+
+function pickEventOption(i){
+  var run = G.run;
+  var opts = eventOptions();
+  var o = opts[i];
+  if(!o) return;
+  LOG.length = 0;
+  o.act();
+  if(G.phase === 'battle' || G.phase === 'over') return;
+  nextFloor();
+}
+
+function restChoose(i){
+  var run = G.run;
+  if(i === 0){ heal(10); }
+  else if(i === 1){ gainAp(5); }
+  else if(i === 2){ G.phase = 'remove'; render(); return; }
+  nextFloor();
+}
+
+function chooseRemove(i){
+  var run = G.run;
+  if(i == null){ nextFloor(); return; }
+  if(i < 0 || i >= run.deck.length) return;
+  run.deck.splice(i, 1);
+  nextFloor();
+}
+
+function buildReward(){
+  var run = G.run;
+  var pool = NEW_CARDS.filter(function(id){ return run.deck.indexOf(id) < 0; });
+  shuffle(pool);
+  run.reward = { cards: pool.slice(0, run.relics.indexOf('jiumingce') >= 0 ? 4 : 3) };
+}
+
+function chooseReward(id){
+  var run = G.run;
+  if(id && CARDS[id] && run.deck.indexOf(id) < 0) run.deck.push(id);
+  if(!id) gainAp(5);
+  run.reward = null;
+  afterReward();
+}
+
+function afterReward(){ nextFloor(); }
+
+function chooseRelic(id){
+  var run = G.run;
+  if(id){
+    if(run.relics.indexOf(id) < 0) run.relics.push(id);
+    if(id === 'haibei'){ run.maxAp += 3; run.ap = Math.min(run.maxAp, run.ap + 3); }
+  }
+  run.relicChoices = null;
+  nextFloor();
+}
+
+function nextFloor(){
+  var run = G.run;
+  /* 偶数层给一个遗物，与这层走的是战斗/事件/修整无关 */
+  if(run.floor % 2 === 0 && run.relicFloor !== run.floor){
+    run.relicFloor = run.floor;
+    if(run.skipRelic){ run.skipRelic = false; }
+    else {
+      var pool = RELIC_LIST.filter(function(r){ return run.relics.indexOf(r) < 0; });
+      if(pool.length){
+        shuffle(pool);
+        run.relicChoices = pool.slice(0, 3);
+        G.phase = 'relic';
+        render();
+        return;
+      }
+    }
+  }
+  run.floor++;
+  if(run.floor > 5){ endRun(true, '成'); return; }
+  run.nodes = makeNodes(run.floor);
+  G.phase = 'node';
+  render();
+}
+
+function endRun(win, cause){
+  var run = G.run;
+  var floors = win ? 5 : Math.max(1, run.floor);
+  var gain = floors;
+  if(!win && run.relics.indexOf('kuye') >= 0) gain += 1;
+  META.rings += gain;
+  saveMeta();
+  G.result = { win:win, gain:gain, floors:floors, cause:cause, battles:run.battlesWon, deck:run.deck.length, relics:run.relics.slice() };
+  G.run = null;
+  G.phase = 'over';
+  render();
+}
+
+function toTitle(){
+  G.phase = 'title';
+  G.run = null;
+  G.result = null;
+  render();
+}
+
+function resetMeta(){
+  try{
+    if(typeof confirm === 'function' && !confirm('把年轮清回 0？')) return;
+  }catch(e){}
+  META = { rings: 0 };
+  saveMeta();
+  render();
+}
+
+/* ========================================================
+   7. 事件表（每个 act 直接改 run）
+   ======================================================== */
+var EVENTS = {
+  bei: {
+    title: '落名的碑',
+    text: '海水退下去，碑露了出来。\n碑面刻满了名字，有些已经磨平，认不出是谁。',
+    opts: [
+      { label:'刻上自己的名字', hint:'名重上限 +2，回复 4 点生命',
+        act: function(){ var r = G.run; r.maxAp += 2; gainAp(2); heal(4); note('你在碑上刻了一道。'); } },
+      { label:'取走碑上的一个名', hint:'得到一张「碑」',
+        act: function(){ G.run.deck.push('mingBei'); note('你抠下一个名字。它跟着你走了。'); } },
+      { label:'走开', hint:'什么也不发生', act: function(){} }
+    ]
+  },
+  haiyan: {
+    title: '海的眼',
+    text: '海面裂开一个圆，像一只没睡醒的眼。\n它看着你，你也看着它。',
+    opts: [
+      { label:'往里看', hint:'−1 名重；下一层能看到三条路',
+        act: function(){ G.run.ap = Math.max(1, G.run.ap - 1); G.run.revealNext = true; note('你朝里看了一眼。'); } },
+      { label:'跳进去', hint:'回满生命；这局少拿一次遗物',
+        act: function(){ var r = G.run; r.hp = r.maxHp; r.skipRelic = true; note('水很凉。你被吐了出来。'); } },
+      { label:'走开', hint:'什么也不发生', act: function(){} }
+    ]
+  },
+  maiming: {
+    title: '卖名的人',
+    text: '一个只剩半张脸的人，摆着一摊名字。\n「卖吗？」他问。「买吗？」',
+    opts: [
+      { label:'卖名换牌', hint:'名重上限 −3，得到两张牌',
+        act: function(){ var r = G.run; r.maxAp = Math.max(5, r.maxAp - 3); r.ap = Math.min(r.ap, r.maxAp);
+          var pool = NEW_CARDS.filter(function(id){ return r.deck.indexOf(id) < 0; }); shuffle(pool);
+          for(var i=0;i<2 && i<pool.length;i++) r.deck.push(pool[i]); note('他收下你的名，塞给你两张牌。'); } },
+      { label:'买一个名', hint:'付 4 名重，得到一张牌',
+        act: function(){ var r = G.run; if(r.ap <= 4){ note('你付不起。他笑了。'); return; }
+          r.ap -= 4;
+          var pool = NEW_CARDS.filter(function(id){ return r.deck.indexOf(id) < 0; }); shuffle(pool);
+          if(pool.length) r.deck.push(pool[0]); note('你买了一个名。'); } },
+      { label:'打他', hint:'开打',
+        act: function(){ startBattle(['mingshui']); } },
+      { label:'走开', hint:'什么也不发生', act: function(){} }
+    ]
+  }
+};
+
+/* ========================================================
+   8. 渲染
+   ======================================================== */
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function unlockListHTML(){
+  return UNLOCKS.map(function(u){
+    var on = META.rings >= u.r;
+    return '<div class="unlock ' + (on ? 'on' : '') + '"><span class="ur">年轮 ' + u.r + '</span><span class="un">' + u.name + '</span><span class="ud">' + u.desc + '</span></div>';
+  }).join('');
+}
+
+function hudHTML(){
+  var run = G.run;
+  if(!run) return '';
+  var hpPct = Math.max(0, Math.min(100, run.hp / run.maxHp * 100));
+  var apPct = Math.max(0, Math.min(100, run.ap / run.maxAp * 100));
+  return '<div class="hud">'
+    + '<div class="hud-l">层 ' + run.floor + ' / 5</div>'
+    + '<div class="stat"><span class="hk">生命</span><div class="bar hp"><i style="width:' + hpPct + '%"></i></div><span class="hv">' + run.hp + '/' + run.maxHp + '</span></div>'
+    + '<div class="stat"><span class="hk">名重</span><div class="bar ap"><i style="width:' + apPct + '%"></i></div><span class="hv">' + run.ap + '/' + run.maxAp + '</span></div>'
+    + '<div class="hud-r">年轮 ' + META.rings + '</div>'
+    + '</div>';
+}
+
+function floorStrip(){
+  var out = '<div class="strip">';
+  for(var f=1; f<=5; f++){
+    var run = G.run;
+    var cur = run && run.floor === f;
+    var past = run && f < run.floor;
+    out += '<div class="fs ' + (cur ? 'cur' : '') + ' ' + (past ? 'past' : '') + '">' + (f === 5 ? '守' : f) + '</div>';
+  }
+  return out + '</div>';
+}
+
+function chipStrip(){
+  var run = G.run;
+  if(!run) return '';
+  return '<div class="chips">' + CONCEPTS.map(function(k){
+    var n = run.concepts[k] || 0;
+    var on = run.unlocked.indexOf(k) >= 0;
+    return '<span class="chip ' + (on ? 'on' : (n ? 'has' : '')) + '" title="' + CONCEPT_INFO[k].desc + '">'
+      + k + ' ' + (on ? CONCEPT_INFO[k].name : n + '/3') + '</span>';
+  }).join('') + '</div>'
+    + (run.unlocked.length
+      ? '<div class="small" style="text-align:center;margin-top:4px">已得名：' + run.unlocked.map(function(k){ return CONCEPT_INFO[k].name + '（' + CONCEPT_INFO[k].desc + '）'; }).join('　') + '</div>'
+      : '');
+}
+
+function relicLine(){
+  var run = G.run;
+  if(!run || !run.relics.length) return '<span class="small">还没有遗物</span>';
+  return '<span class="small">' + run.relics.map(function(r){ return RELICS[r].name; }).join(' · ') + '</span>';
+}
+
+function cardHTML(id, o){
+  o = o || {};
+  var c = CARDS[id];
+  var cost = (o.cost != null) ? o.cost : c.cost;
+  var cls = 'card' + (o.cls ? ' ' + o.cls : '');
+  var click = o.onclick ? ' onclick="' + o.onclick + '"' : '';
+  return '<div class="' + cls + '"' + click + '>'
+    + (o.badge ? '<div class="badge">' + o.badge + '</div>' : '')
+    + '<div class="cost">' + cost + '</div>'
+    + '<div class="cname">' + c.name + '</div>'
+    + '<div class="ctext">' + c.text + '</div>'
+    + '<div class="ccon">' + (c.con || '无') + '</div>'
+    + '</div>';
+}
+
+function titleHTML(){
+  return '<div class="title-wrap">'
+    + '<div class="leaf">◈</div>'
+    + '<h1 class="logo">落 名</h1>'
+    + '<p class="tag">原初之树上掉下一片叶。你在这片叶上，还没被记住。</p>'
+    + '<div class="rule">'
+    +   '<p><b>每回合</b>　名重 +2，抽 5 张牌。打牌花名重。</p>'
+    +   '<p><b>名重归零，人就褪了。</b>　受伤时可以把名重当护甲（1 名重抵 2 伤害）——开着它，牌子就出小。</p>'
+    +   '<p><b>同一个概念打满 3 次</b>　解锁它的「名」。本局最多 2 个（年轮 15 后 3 个）。</p>'
+    +   '<p><b>死了也没白死</b>　年轮 = 走到的层数，永久累积。</p>'
+    + '</div>'
+    + '<button class="btn big" onclick="LM.startRun()">开始新的一局</button>'
+    + '<div class="rings">年轮 <b>' + META.rings + '</b></div>'
+    + '<div class="unlocks">' + unlockListHTML() + '</div>'
+    + '<button class="btn ghost tiny" onclick="LM.resetMeta()">把年轮清回 0</button>'
+    + '</div>';
+}
+
+function nodeHTML(){
+  var run = G.run;
+  var nodes = run.nodes.map(function(n, i){
+    var preview = n.group ? '<div class="nd-preview">对面：' + n.group.map(function(g){ return ENEMY_TYPES[g].name; }).join(' · ') + '</div>' : '';
+    return '<div class="node" onclick="LM.pickNode(' + i + ')">'
+      + '<div class="nd-type">' + n.title + '</div>'
+      + '<div class="nd-desc">' + n.desc + '</div>'
+      + preview
+      + '<div class="nd-go">进去 →</div>'
+      + '</div>';
+  }).join('');
+  return hudHTML()
+    + '<div class="floorline">' + floorStrip() + '</div>'
+    + '<div class="center grow">'
+    +   '<h2 class="pt">第 ' + run.floor + ' 层</h2>'
+    +   '<p class="psub">' + (run.floor === 5 ? '城守厅在最上面。' : '挑一条路。') + '</p>'
+    +   '<div class="nodes">' + nodes + '</div>'
+    +   chipStrip()
+    + '</div>'
+    + '<div class="row">'
+    +   '<button class="btn ghost" onclick="LM.viewDeck()">牌组 ' + run.deck.length + '</button>'
+    +   relicLine()
+    + '</div>';
+}
+
+function enemyHTML(e, i, focus){
+  var alive = !e.dead;
+  var pct = Math.max(0, Math.min(100, e.hp / e.maxHp * 100));
+  var st = '';
+  if(e.block > 0) st += '<span class="st blk">盾 ' + e.block + '</span>';
+  if(e.burn > 0) st += '<span class="st brn">灼 ' + e.burn + '</span>';
+  if(e.stun > 0) st += '<span class="st stu">失名 ' + e.stun + '</span>';
+  var it = '';
+  if(alive && e.intent){
+    it = '<div class="intent ' + (e.intent.k === 'law' ? 'law' : '') + '">' + e.intent.label + '</div>';
+  } else {
+    it = '<div class="intent"></div>';
+  }
+  return '<div class="enemy ' + (alive ? '' : 'dead') + ' ' + (i === focus ? 'focus' : '') + '" data-enemy="' + i + '" onclick="LM.focusEnemy(' + i + ')">'
+    + '<div class="ename">' + e.name + '</div>'
+    + '<div class="ebar"><i style="width:' + pct + '%"></i></div>'
+    + '<div class="ehpnum">' + Math.max(0, e.hp) + ' / ' + e.maxHp + '</div>'
+    + '<div class="estatus">' + st + '</div>'
+    + it
+    + '</div>';
+}
+
+function battleHTML(){
+  var run = G.run, b = run.battle;
+  var enemies = b.enemies.map(function(e, i){ return enemyHTML(e, i, b.focus); }).join('');
+  var hand = b.hand.map(function(id, i){
+    var c = CARDS[id];
+    var cost = effCost(c);
+    var playable = canPlay(id);
+    var lethal = playable && cost > 0 && cost >= run.ap;
+    var cls = (playable ? '' : 'dis') + (lethal ? ' lethal' : '');
+    var badge = (b.banned && c.con === b.banned) ? '法令禁用' : (lethal ? '会褪名' : '');
+    return cardHTML(id, { cost:cost, cls:cls, badge:badge, onclick:'LM.play(' + i + ')' });
+  }).join('');
+  var banner = b.banned ? '<div class="banner">法令：本回合禁用「' + b.banned + '」</div>' : '';
+  var logs = LOG.map(function(l){ return '<div>' + l + '</div>'; }).join('');
+  var armorCls = run.useApAsArmor ? 'armor on' : 'armor';
+  return hudHTML()
+    + banner
+    + '<div class="enemies">' + enemies + '</div>'
+    + '<div class="log">' + logs + '</div>'
+    + '<div class="grow"></div>'
+    + '<div class="playerline">'
+    +   '<span>生命 <b data-player>' + run.hp + '/' + run.maxHp + '</b></span>'
+    +   '<span>护盾 <b>' + run.block + '</b></span>'
+    +   '<span>名重 <b>' + run.ap + '/' + run.maxAp + '</b></span>'
+    +   '<span class="' + armorCls + '" onclick="LM.toggleArmor()">以名代实：' + (run.useApAsArmor ? '开' : '关') + '</span>'
+    + '</div>'
+    + '<div class="hand">' + hand + '</div>'
+    + '<div class="row act">'
+    +   '<button class="btn" onclick="LM.endTurn()">结束回合</button>'
+    +   '<button class="btn ghost" onclick="LM.viewDeck()">牌组 ' + run.deck.length + '</button>'
+    +   '<span class="pile">抽 ' + b.draw.length + ' · 弃 ' + b.discard.length + '</span>'
+    + '</div>'
+    + chipStrip();
+}
+
+function rewardHTML(){
+  var run = G.run;
+  var cards = run.reward.cards.map(function(id){
+    return cardHTML(id, { onclick:'LM.chooseReward(\'' + id + '\')' });
+  }).join('');
+  var body = cards || '<p class="small">牌都拿过了。拿点名重吧。</p>';
+  return hudHTML()
+    + '<div class="center grow">'
+    +   '<h2 class="pt">战利品</h2>'
+    +   '<p class="psub">他散了，留下一点名。</p>'
+    +   '<div class="grid">' + body + '</div>'
+    +   '<button class="btn ghost" onclick="LM.chooseReward(null)">不拿牌，回 5 点名重</button>'
+    + '</div>';
+}
+
+function relicHTML(){
+  var run = G.run;
+  var opts = run.relicChoices.map(function(r){
+    return '<div class="opt" onclick="LM.chooseRelic(\'' + r + '\')"><span class="ol">' + RELICS[r].name + '</span><span class="oh">' + RELICS[r].desc + '</span></div>';
+  }).join('');
+  return hudHTML()
+    + '<div class="center grow">'
+    +   '<h2 class="pt">捡到的东西</h2>'
+    +   '<p class="psub">三件里拿一件，也可以都不拿。</p>'
+    +   '<div class="opts">' + opts + '</div>'
+    +   '<button class="btn ghost" onclick="LM.chooseRelic(null)">都不拿</button>'
+    + '</div>';
+}
+
+function eventHTML(){
+  var run = G.run;
+  var ev = EVENTS[run.event];
+  var opts = eventOptions().map(function(o, i){
+    return '<div class="opt" onclick="LM.pickEventOption(' + i + ')"><span class="ol">' + o.label + '</span><span class="oh">' + o.hint + '</span></div>';
+  }).join('');
+  return hudHTML()
+    + '<div class="center grow">'
+    +   '<h2 class="evtitle">' + ev.title + '</h2>'
+    +   '<p class="evtext">' + ev.text + '</p>'
+    +   '<div class="opts">' + opts + '</div>'
+    + '</div>';
+}
+
+function restHTML(){
+  return hudHTML()
+    + '<div class="center grow">'
+    +   '<h2 class="evtitle">修整</h2>'
+    +   '<p class="evtext">风停了。你在路边的石头上坐了一会儿。</p>'
+    +   '<div class="opts">'
+    +     '<div class="opt" onclick="LM.restChoose(0)"><span class="ol">睡一觉</span><span class="oh">回复 10 点生命</span></div>'
+    +     '<div class="opt" onclick="LM.restChoose(1)"><span class="ol">坐着发呆</span><span class="oh">名重 +5</span></div>'
+    +     '<div class="opt" onclick="LM.restChoose(2)"><span class="ol">翻翻牌</span><span class="oh">从牌组里删掉一张</span></div>'
+    +   '</div>'
+    + '</div>';
+}
+
+function removeHTML(){
+  var run = G.run;
+  var cards = run.deck.map(function(id, i){
+    return cardHTML(id, { onclick:'LM.chooseRemove(' + i + ')' });
+  }).join('');
+  return hudHTML()
+    + '<div class="center grow">'
+    +   '<h2 class="evtitle">删一张牌</h2>'
+    +   '<p class="evtext">点一张，丢掉它。删掉的牌这局不会再见。</p>'
+    +   '<div class="grid">' + cards + '</div>'
+    +   '<button class="btn ghost" onclick="LM.chooseRemove(null)">算了，不删</button>'
+    + '</div>';
+}
+
+function nextUnlockHTML(){
+  for(var i=0;i<UNLOCKS.length;i++){
+    if(META.rings < UNLOCKS[i].r){
+      return '<p class="small">下一个：年轮 ' + UNLOCKS[i].r + ' · ' + UNLOCKS[i].name + '（还差 ' + (UNLOCKS[i].r - META.rings) + '）</p>';
+    }
+  }
+  return '<p class="small">年轮都刻满了。剩下的只有再来一次。</p>';
+}
+
+function overHTML(){
+  var r = G.result || {};
+  var head = r.win ? '它记住了你' : (r.cause === '名' ? '你褪干净了' : '你又落了一次');
+  var sub = r.win
+    ? '书记官合上册子。城守厅的灯灭了。'
+    : (r.cause === '名' ? '名重见底，名字散回海里。' : '生命见底，你散成几个概念，流回树里。');
+  return '<div class="title-wrap">'
+    + '<div class="leaf">◈</div>'
+    + '<h1 class="logo ' + (r.win ? 'over-win' : 'over-dead') + '" style="font-size:30px;letter-spacing:8px">' + head + '</h1>'
+    + '<p class="tag">' + sub + '</p>'
+    + '<div class="big-num">+ ' + (r.gain || 0) + ' 年轮</div>'
+    + '<p class="small">走到第 ' + (r.floors || 0) + ' 层 · 赢了 ' + (r.battles || 0) + ' 场 · 牌组 ' + (r.deck || 0) + ' 张 · 年轮共 ' + META.rings + '</p>'
+    + nextUnlockHTML()
+    + '<button class="btn big" onclick="LM.startRun()">再落一次</button>'
+    + '<button class="btn ghost" onclick="LM.toTitle()">回到开头</button>'
+    + '</div>';
+}
+
+function deckOverlayHTML(){
+  var run = G.run;
+  if(!run) return '';
+  var sorted = run.deck.slice().sort();
+  var cards = sorted.map(function(id){ return cardHTML(id, {}); }).join('');
+  return '<div class="overlay" onclick="LM.closeDeck()"><div class="panel" onclick="event.stopPropagation()">'
+    + '<h3>牌组 · ' + run.deck.length + ' 张</h3>'
+    + '<div class="grid">' + cards + '</div>'
+    + '</div></div>';
+}
+
+function viewDeck(){ if(G.run){ G.ui.deckOpen = true; render(); } }
+function closeDeck(){ G.ui.deckOpen = false; render(); }
+
+function floatAt(text, cls, el, yOff){
+  try{
+    var layer = document.getElementById('fx');
+    if(!layer || !el) return;
+    var r = el.getBoundingClientRect();
+    var d = document.createElement('div');
+    d.className = 'float ' + (cls || '');
+    d.textContent = text;
+    d.style.left = (r.left + r.width / 2 - 10 + (Math.random() * 24 - 12)) + 'px';
+    d.style.top = (r.top + 8 + (yOff || 0)) + 'px';
+    layer.appendChild(d);
+    setTimeout(function(){ try{ if(d.parentNode) d.parentNode.removeChild(d); }catch(e){} }, 900);
+  }catch(e){}
+}
+
+function flushFx(){
+  if(!fxQueue.length) return;
+  var q = fxQueue; fxQueue = [];
+  q.forEach(function(f, qi){
+    var el = null;
+    try{
+      if(f.target && f.target.e === 'player') el = document.querySelector('[data-player]');
+      else if(f.target && f.target.e === 'enemy') el = document.querySelector('[data-enemy="' + f.target.i + '"]');
+    }catch(e){}
+    floatAt(f.text, f.cls, el, qi * 19);
+  });
+}
+
+function render(){
+  var html = '';
+  switch(G.phase){
+    case 'title':  html = titleHTML(); break;
+    case 'node':   html = nodeHTML(); break;
+    case 'battle': html = battleHTML(); break;
+    case 'reward': html = rewardHTML(); break;
+    case 'relic':  html = relicHTML(); break;
+    case 'event':  html = eventHTML(); break;
+    case 'rest':   html = restHTML(); break;
+    case 'remove': html = removeHTML(); break;
+    case 'over':   html = overHTML(); break;
+    default:       html = titleHTML();
+  }
+  stage.innerHTML = html;
+  if(G.ui && G.ui.deckOpen) stage.innerHTML += deckOverlayHTML();
+  try{
+    if(document.body){
+      if(META.rings >= 6) document.body.classList.add('skin');
+      else document.body.classList.remove('skin');
+    }
+  }catch(e){}
+  flushFx();
+  if(pendingShake){
+    pendingShake = false;
+    try{
+      stage.classList.remove('shake');
+      void stage.offsetWidth;
+      stage.classList.add('shake');
+      setTimeout(function(){ try{ stage.classList.remove('shake'); }catch(e){} }, 120);
+    }catch(e){}
+  }
+}
+
+/* ========================================================
+   9. 启动 / 调试句柄
+   ======================================================== */
+var LM = {
+  startRun: startRun,
+  pickNode: pickNode,
+  play: play,
+  endTurn: endTurn,
+  focusEnemy: focusEnemy,
+  chooseReward: chooseReward,
+  chooseRelic: chooseRelic,
+  pickEventOption: pickEventOption,
+  restChoose: restChoose,
+  chooseRemove: chooseRemove,
+  viewDeck: viewDeck,
+  closeDeck: closeDeck,
+  toggleArmor: toggleArmor,
+  toTitle: toTitle,
+  resetMeta: resetMeta,
+  /* 调试 / 自测 */
+  _state: function(){ return G; },
+  _meta: function(){ return META; },
+  _cards: CARDS,
+  _events: EVENTS,
+  _setSeed: setSeed,
+  _canPlay: canPlay,
+  _intentFor: intentFor,
+  _effCost: effCost,
+  _endRun: endRun,
+  _nextFloor: nextFloor
+};
+window.LM = LM;
+
+loadMeta();
+render();
+
+})();
+</script>
+</body>
+</html>
